@@ -6,6 +6,7 @@ import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { LanguageSelect } from "../ui/LanguageSelect";
 import { SupportedLanguageCode } from "../../types/common";
+import { ALL_DEMO_SCENARIOS, ScenarioDefinition, ScenarioStepLog } from "../../scenarios";
 
 export interface HomeScreenProps {
   language: SupportedLanguageCode;
@@ -59,6 +60,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onCancelWorkflow,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
+  const [runningScenarioId, setRunningScenarioId] = useState<string | null>(null);
+  const [scenarioLogs, setScenarioLogs] = useState<{ [id: string]: ScenarioStepLog[] }>({});
+  const [scenarioResults, setScenarioResults] = useState<{ [id: string]: string }>({});
+
+  const handleRunScenario = async (sc: ScenarioDefinition) => {
+    setRunningScenarioId(sc.id);
+    setScenarioLogs((prev) => ({ ...prev, [sc.id]: [] }));
+    setScenarioResults((prev) => ({ ...prev, [sc.id]: "" }));
+
+    try {
+      const res = await sc.run((log) => {
+        setScenarioLogs((prev) => ({
+          ...prev,
+          [sc.id]: [...(prev[sc.id] || []), log],
+        }));
+      });
+      setScenarioResults((prev) => ({
+        ...prev,
+        [sc.id]: res.success ? `✓ ${res.summary}` : `✕ ${res.summary}`,
+      }));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setScenarioResults((prev) => ({
+        ...prev,
+        [sc.id]: `✕ Error: ${msg}`,
+      }));
+    } finally {
+      setRunningScenarioId(null);
+    }
+  };
 
   return (
     <div className="flex flex-col space-y-6 max-w-2xl mx-auto w-full px-4 pb-12">
@@ -231,6 +262,85 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <p className="text-sm text-slate-700 line-clamp-2">{ex.text}</p>
             </button>
           ))}
+        </div>
+      </div>
+
+      {/* Five Runnable Demo Scenarios Section */}
+      <div className="space-y-4 pt-4 border-t border-slate-200">
+        <div>
+          <h3 className="text-base font-bold text-brand-navy flex items-center gap-2">
+            <span>🧪</span>
+            Official Hackathon Demo Scenarios (Layer 9)
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Tap "Run Test" on any scenario to observe live step-by-step state transitions, error recoveries, and safety gates.
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          {ALL_DEMO_SCENARIOS.map((sc) => {
+            const isRunning = runningScenarioId === sc.id;
+            const logs = scenarioLogs[sc.id] || [];
+            const result = scenarioResults[sc.id];
+
+            return (
+              <Card key={sc.id} className="p-4 space-y-3 bg-white border border-slate-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-sm text-brand-navy">{sc.title}</h4>
+                    <p className="text-xs text-slate-600 mt-0.5">{sc.seniorExplanation}</p>
+                  </div>
+                  <Button
+                    variant="primary"
+                    onClick={() => handleRunScenario(sc)}
+                    disabled={runningScenarioId !== null}
+                    className="self-start sm:self-center text-xs py-2 px-4 shadow-sm"
+                  >
+                    {isRunning ? "Running..." : "Run Test →"}
+                  </Button>
+                </div>
+
+                {/* Live Scenario Log Output */}
+                {logs.length > 0 && (
+                  <div className="mt-2 p-3 bg-slate-900 rounded-xl text-xs space-y-1 font-mono text-slate-200 max-h-48 overflow-y-auto">
+                    {logs.map((l, lIdx) => (
+                      <div key={lIdx} className="flex items-start gap-2">
+                        <span className="text-slate-500">[{l.stage}]</span>
+                        <span
+                          className={
+                            l.status === "completed"
+                              ? "text-emerald-400"
+                              : l.status === "recovered"
+                              ? "text-sky-300 font-semibold"
+                              : l.status === "cancelled"
+                              ? "text-amber-400"
+                              : l.status === "failed"
+                              ? "text-red-400"
+                              : "text-slate-300"
+                          }
+                        >
+                          {l.description}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Final Result Banner */}
+                {result && (
+                  <div
+                    className={`p-2.5 rounded-xl text-xs font-bold ${
+                      result.startsWith("✓")
+                        ? "bg-emerald-100 text-emerald-900 border border-emerald-300"
+                        : "bg-red-100 text-red-900 border border-red-300"
+                    }`}
+                  >
+                    {result}
+                  </div>
+                )}
+              </Card>
+            );
+          })}
         </div>
       </div>
     </div>
