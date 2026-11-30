@@ -11,6 +11,7 @@ export interface Contact {
 export type SupportedLanguageCode =
   | "en-IN"
   | "hi-IN"
+  | "kn-IN"
   | "ta-IN"
   | "te-IN"
   | "bn-IN"
