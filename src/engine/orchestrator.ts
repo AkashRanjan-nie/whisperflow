@@ -51,6 +51,17 @@ export class WorkflowOrchestrator {
     };
   }
 
+  /**
+   * Return the in-memory execution context workflow by ID, or the most recent active one.
+   */
+  public getActiveWorkflow(workflowId?: string): Workflow | null {
+    if (workflowId) {
+      return this.activeContexts.get(workflowId)?.workflow ?? null;
+    }
+    const contexts = Array.from(this.activeContexts.values());
+    return contexts.length > 0 ? contexts[contexts.length - 1].workflow : null;
+  }
+
   private emitEngineEvent(event: EngineEvent): void {
     for (const listener of this.engineListeners) {
       try {
@@ -433,9 +444,18 @@ export class WorkflowOrchestrator {
 
   /**
    * Pause execution of an in-progress workflow.
+   * If workflowId is omitted, pauses the currently active workflow.
    */
-  public async pauseWorkflow(workflowId: string): Promise<Workflow> {
-    const context = this.activeContexts.get(workflowId);
+  public async pauseWorkflow(workflowId?: string): Promise<Workflow> {
+    const id = workflowId ?? this.getActiveWorkflow()?.id;
+    if (!id) {
+      throw new EngineError(
+        "No active workflow found to pause.",
+        "WORKFLOW_NOT_FOUND",
+        "Load workflow from persistent repository before attempting pause."
+      );
+    }
+    const context = this.activeContexts.get(id);
     if (!context) {
       throw new EngineError(
         `Workflow '${workflowId}' not found in active contexts.`,
@@ -450,7 +470,7 @@ export class WorkflowOrchestrator {
 
     this.emitEngineEvent({
       type: "WORKFLOW_PAUSED",
-      workflowId,
+      workflowId: id,
       status: "Paused",
       timestamp: Date.now(),
     });
@@ -460,16 +480,25 @@ export class WorkflowOrchestrator {
 
   /**
    * Resume a paused workflow or restore after page refresh.
+   * If workflowId is omitted, resumes the currently active workflow.
    */
-  public async resumeWorkflow(workflowId: string): Promise<Workflow> {
-    let context = this.activeContexts.get(workflowId);
+  public async resumeWorkflow(workflowId?: string): Promise<Workflow> {
+    const id = workflowId ?? this.getActiveWorkflow()?.id;
+    if (!id) {
+      throw new EngineError(
+        "No active workflow found to resume.",
+        "WORKFLOW_NOT_FOUND",
+        "Specify a valid workflow ID."
+      );
+    }
+    let context = this.activeContexts.get(id);
 
     // If not in memory, restore from persistent storage
     if (!context) {
-      const savedWorkflow = await this.repository.workflows.getById(workflowId);
+      const savedWorkflow = await this.repository.workflows.getById(id);
       if (!savedWorkflow) {
         throw new EngineError(
-          `Workflow '${workflowId}' not found in repository.`,
+          `Workflow '${id}' not found in repository.`,
           "WORKFLOW_NOT_FOUND",
           "Ensure workflow ID exists in localStorage repository."
         );
@@ -481,7 +510,7 @@ export class WorkflowOrchestrator {
         isPaused: false,
         isCancelled: false,
       };
-      this.activeContexts.set(workflowId, context);
+      this.activeContexts.set(id, context);
 
       // Register already completed idempotency keys
       for (const task of savedWorkflow.tasks) {
@@ -498,7 +527,7 @@ export class WorkflowOrchestrator {
 
     this.emitEngineEvent({
       type: "WORKFLOW_RESUMED",
-      workflowId,
+      workflowId: id,
       status: "InProgress",
       timestamp: Date.now(),
     });
@@ -534,18 +563,27 @@ export class WorkflowOrchestrator {
   /**
    * Cancel an in-progress or pending workflow immediately.
    * Stops future tasks and cleans up all active event listeners.
+   * If workflowId is omitted, cancels the currently active workflow.
    */
-  public async cancelWorkflow(workflowId: string): Promise<Workflow> {
-    const context = this.activeContexts.get(workflowId);
+  public async cancelWorkflow(workflowId?: string): Promise<Workflow> {
+    const id = workflowId ?? this.getActiveWorkflow()?.id;
+    if (!id) {
+      throw new EngineError(
+        "No active workflow found to cancel.",
+        "WORKFLOW_NOT_FOUND",
+        "Specify a valid workflow ID."
+      );
+    }
+    const context = this.activeContexts.get(id);
     if (!context) {
-      const saved = await this.repository.workflows.getById(workflowId);
+      const saved = await this.repository.workflows.getById(id);
       if (saved) {
         saved.status = "Cancelled";
         await this.repository.workflows.save(saved);
         return saved;
       }
       throw new EngineError(
-        `Workflow '${workflowId}' not found.`,
+        `Workflow '${id}' not found.`,
         "WORKFLOW_NOT_FOUND",
         "Check workflow ID in repository."
       );
@@ -579,7 +617,7 @@ export class WorkflowOrchestrator {
 
     this.emitEngineEvent({
       type: "WORKFLOW_CANCELLED",
-      workflowId,
+      workflowId: id,
       status: "Cancelled",
       timestamp: Date.now(),
     });
