@@ -36,6 +36,14 @@ import {
   IntegrationStatus,
 } from "../components/screens";
 
+// Layer 8 Simulation Components
+import {
+  CallScreen,
+  WhatsAppSim,
+  EmailSim,
+  DemoCameraView,
+} from "../components/sim";
+
 // Seed contacts for disambiguation demo
 import { SEED_CONTACTS } from "../data/seedContacts";
 
@@ -139,6 +147,30 @@ export default function App() {
     taskId?: string;
   } | null>(null);
 
+  // Active Simulation State
+  const [activeCallSim, setActiveCallSim] = useState<{
+    contactName: string;
+    phoneNumber?: string;
+  } | null>(null);
+
+  const [activeWhatsAppSim, setActiveWhatsAppSim] = useState<{
+    recipientName: string;
+    recipientPhone?: string;
+    message: string;
+    taskId: string;
+  } | null>(null);
+
+  const [activeEmailSim, setActiveEmailSim] = useState<{
+    recipientName: string;
+    recipientEmail: string;
+    subject: string;
+    body: string;
+    attachmentUrl?: string;
+    taskId: string;
+  } | null>(null);
+
+  const [showDemoCamera, setShowDemoCamera] = useState<boolean>(false);
+
   // Load history from repository
   const refreshHistory = useCallback(async () => {
     try {
@@ -168,18 +200,26 @@ export default function App() {
         : undefined;
 
       if (event.type === "TASK_STARTED") {
-        if (event.actionType === "WAIT_FOR_CALL_ENDED") {
-          setSpokenFeedback("Phone call in progress. I will continue right after the call ends.");
+        if (event.actionType === "CALL_CONTACT") {
+          const contactName = String(currentTask?.params?.contactName || "Ravi Sharma");
+          const phoneNumber = String(currentTask?.params?.phone || currentTask?.params?.phoneNumber || "+91 98765 43210");
+          setActiveCallSim({ contactName, phoneNumber });
+        } else if (event.actionType === "WAIT_FOR_CALL_ENDED") {
+          setSpokenFeedback("Phone call in progress. Tap 'End Call' when finished.");
         }
       } else if (event.type === "TASK_COMPLETED") {
-        if (event.actionType === "CALL_CONTACT") {
+        if (event.actionType === "WAIT_FOR_CALL_ENDED") {
+          setActiveCallSim(null);
+        } else if (event.actionType === "CALL_CONTACT") {
           showToast("Phone call placed successfully.", "success");
         } else if (event.actionType === "SEND_WHATSAPP_MESSAGE") {
-          showToast("WhatsApp message sent.", "success");
-          setSpokenFeedback("WhatsApp message sent successfully.");
+          showToast("WhatsApp message sent (simulated).", "success");
+          setSpokenFeedback("WhatsApp message delivered to recipient.");
+          setActiveWhatsAppSim(null);
         } else if (event.actionType === "SEND_EMAIL") {
-          showToast("Email with photo delivered.", "success");
+          showToast("Email delivered (simulated).", "success");
           setSpokenFeedback("Email delivered to recipient.");
+          setActiveEmailSim(null);
         } else if (event.actionType === "CAPTURE_PHOTO") {
           const photoUrl = (currentTask?.result as { photoUrl?: string })?.photoUrl;
           if (photoUrl) {
@@ -193,6 +233,24 @@ export default function App() {
       } else if (event.type === "TASK_AWAITING_APPROVAL") {
         const params = (currentTask?.params as Record<string, unknown>) || {};
         const isEmail = event.actionType === "REQUEST_EMAIL_APPROVAL";
+        if (isEmail) {
+          setActiveEmailSim({
+            recipientName: String(params.recipientName || "Surbhi"),
+            recipientEmail: String(params.recipientEmail || params.email || "surbhi@example.com"),
+            subject: String(params.subject || "Photo from Home - SARA"),
+            body: String(params.body || params.message || "I reached home safely."),
+            attachmentUrl: params.attachmentUrl ? String(params.attachmentUrl) : undefined,
+            taskId: event.taskId || "",
+          });
+        } else {
+          setActiveWhatsAppSim({
+            recipientName: String(params.recipientName || "Ravi Sharma"),
+            recipientPhone: String(params.phone || "+91 98765 43210"),
+            message: String(params.message || "I reached home safely."),
+            taskId: event.taskId || "",
+          });
+        }
+
         setApprovalModalData({
           isOpen: true,
           taskId: event.taskId || "",
@@ -512,6 +570,35 @@ export default function App() {
           </button>
         </div>
       </nav>
+
+      {/* Active Call Simulation Overlay */}
+      {activeCallSim && (
+        <div className="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <CallScreen
+            contactName={activeCallSim.contactName}
+            phoneNumber={activeCallSim.phoneNumber}
+            onEndCall={() => {
+              setActiveCallSim(null);
+            }}
+          />
+        </div>
+      )}
+
+      {/* Demo Camera View Overlay */}
+      {showDemoCamera && (
+        <div className="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <DemoCameraView
+            onCapture={(imageData) => {
+              setShowDemoCamera(false);
+              setCameraModalData({
+                isOpen: true,
+                photoUrl: imageData,
+              });
+            }}
+            onCancel={() => setShowDemoCamera(false)}
+          />
+        </div>
+      )}
 
       {/* Safety Approval Modal */}
       {approvalModalData && (
