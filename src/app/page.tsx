@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import Link from "next/link";
 import { SupportedLanguageCode, Contact, UserSettings } from "../types/common";
 import { Workflow } from "../types/plan";
 import { Task } from "../types/task";
@@ -438,6 +439,13 @@ export default function App() {
           </div>
 
           <div className="flex items-center space-x-3">
+            <Link
+              href="/dev"
+              className="text-xs font-semibold text-slate-300 hover:text-white underline decoration-slate-500 underline-offset-4"
+              title="Open Developer Inspection Panel"
+            >
+              Dev Panel (/dev)
+            </Link>
             <DemoModeBadge />
           </div>
         </div>
