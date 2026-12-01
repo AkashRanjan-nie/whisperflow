@@ -4,31 +4,43 @@
 
 ---
 
-## 1. Quick Start (Hackathon Evaluators)
+## 1. Run it (For Non-Developers & Evaluators)
 
-### Running with Docker Compose (Recommended)
-SARA starts immediately in a zero-configuration demo environment. **No API keys or `.env` files are required.**
+You do **not** need Node.js, API keys, or a `.env` file to run SARA.
 
+1. **Install Docker Desktop** from [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/) and open it so that Docker is running.
+2. **Download the project and open its folder** in a terminal (PowerShell or Terminal):
+   ```bash
+   git clone <repo-url>
+   cd <folder-name>
+   ```
+   *(For example, if cloning this repository: `git clone https://github.com/gurpreetk2202/Sara-AI-Assistant-.git` and `cd Sara-AI-Assistant-`.)*
+3. **Start SARA with one command**:
+   ```bash
+   docker compose up --build
+   ```
+   Wait until you see the server ready on port `3000`.
+4. **Open SARA in your browser**:
+   - Main Senior Home Screen: **[http://localhost:3000](http://localhost:3000)**
+   - Read-only Developer Panel: **[http://localhost:3000/dev](http://localhost:3000/dev)**
+5. **How to stop SARA**:
+   Press `Ctrl + C` in the terminal, or run:
+   ```bash
+   docker compose down
+   ```
+
+> **Note:** Camera and microphone features work best in **Google Chrome** on `http://localhost:3000` (if camera/mic permissions are unavailable or denied, SARA automatically provides a demo camera and editable text fallback). All external actions (phone calls, WhatsApp messages, and emails) run safely in **DEMO MODE** and are clearly labelled as simulated—nothing real is ever dialed or sent.
+
+### Running Locally without Docker (Developers)
 ```bash
-# 1. Clone repository
-git clone <repo-url>
-cd sara
-
-# 2. Start container (ports 3000:3000)
-docker compose up
-```
-Open **[http://localhost:3000](http://localhost:3000)** in your browser to interact with the SARA home screen.
-
-### Running Locally without Docker
-```bash
-# Install dependencies
-npm install
+# Install dependencies cleanly from lockfile
+npm ci
 
 # Build production bundle
 npm run build
 
-# Start production server
-npm start
+# Start standalone production server
+node .next/standalone/server.js
 ```
 
 ---
